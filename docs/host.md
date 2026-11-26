@@ -76,6 +76,7 @@ the table.*
 | **Analog settings** | Sliders for the six analog fields, amber when not at the datasheet's recommended value, and a *Datasheet recommended* button. Collapsible |
 | **Illumination** | The NanoBerry's LEDs: on/off, current in 0.1 mA steps with the DAC code it becomes, and the current ceiling (`LEDMAX`, default 20 mA, hardware maximum 44.6 mA). Switching on sends the current first, because the DAC powers up at zero |
 | **Registers** | Both registers decoded field by field; firmware-owned fields grey |
+| **Noise (EMVA 1288)** | *Measure* collects the next N frames and splits their noise into total, pixel, column and row parts, temporal and fixed-pattern, with the ratios between them (below) |
 | **Device** | Every command sent and every reply, including `START`'s sampling-point report |
 
 Under the image is a log-scaled histogram of the raw 10-bit values, with the **display
@@ -139,6 +140,21 @@ in the *Device* panel.
 The device is started only once the window and its reader are running: started earlier, it
 streamed while the window was being built and dropped frames nobody was reading (124 of
 them, in the measurement that found this).
+
+**Noise.** The *Noise* panel does EMVA 1288 4.0's split (`naneye.noise`). Temporal noise
+comes from how each pixel, each column average and each row average moves from frame to
+frame. Fixed-pattern noise comes from the average image, once the temporal noise left in it
+has been taken out. The names and the arithmetic follow the `agg_results` of the
+characterization tools this sensor is measured with elsewhere, so the two sets of numbers can
+be compared directly. The frames are collected as they arrive. A change of size, clock,
+exposure or gain along the way starts the collection again, and a frame with failed rows or
+concealed pixels is left out, because concealment is a smoothing and would flatter the
+numbers. On a colour sensor the whole-frame numbers mix four channels of different
+sensitivity, and the difference between them shows up as pixel FPN. So the panel adds a
+column for each Bayer plane (R, Gr, Gb, B), and those columns are the ones to read. A
+component with no measurable pattern can come out as a small negative variance; it shows
+as "-". One frame gives the spatial numbers only, with the temporal noise still in them.
+*Copy* puts the table on the clipboard, tab separated.
 
 **Power follows the window.** Opening the GUI powers the sensor and starts it; *Stop* sends
 `STOP` then `POWER 0`, and closing the window sends `STOP`, `LED 0` and `POWER 0` before it

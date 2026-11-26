@@ -359,3 +359,35 @@ def test_the_highlight_switch_reaches_the_isp():
     tinted = win.isp.linear(raw)[10, 10]
     assert tinted.max() - tinted.min() > 50.0     # the fault this control exists to fix
     win.close()
+
+
+def test_the_noise_box_measures_the_next_frames_and_starts_over_on_a_change():
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841
+    from naneye import noise
+
+    win = gui.MainWindow(_RecordingSource(), 49500000)
+    win.sw_rgb.setChecked(True)
+    win.cfa = "BGGR"
+    rng = np.random.default_rng(0)
+    frames = [(500 + rng.normal(0, 3, (40, 60))).astype(np.uint16) for _ in range(6)]
+    h = protocol.Header(width=60, height=40, sclk_hz=49500000, exposure_pp=100)
+    win.noise_n.setValue(4)
+    win._noise_start()
+    assert win.btn_noise.text() == "Cancel"
+    win._collect_noise(h, frames[0])
+    win._collect_noise(protocol.Header(width=60, height=40, rows_failed=2), frames[1])  # left out
+    changed = protocol.Header(width=60, height=40, sclk_hz=49500000, exposure_pp=200)
+    win._collect_noise(changed, frames[1])             # exposure changed: starts again
+    for f in frames[2:5]:
+        win._collect_noise(changed, f)
+    assert win.noise_frames is None and win.btn_noise.text() == "Measure"
+    assert win.noise_skipped == 1
+    assert list(win.noise_results) == ["All", "R", "Gr", "Gb", "B"]
+    assert win.noise_results["All"] == pytest.approx(noise.agg_results(frames[1:5]), nan_ok=True)
+    assert win.noise_table.horizontalHeaderItem(1).text() == "All"
+    assert any(win.noise_table.item(r, 0) and win.noise_table.item(r, 0).text() == noise.PIX_TN
+               for r in range(win.noise_table.rowCount()))
+    win._noise_copy()
+    text = QtWidgets.QApplication.clipboard().text()
+    assert text.startswith("metric\tAll\tR") and noise.MEAN in text
+    win.close()

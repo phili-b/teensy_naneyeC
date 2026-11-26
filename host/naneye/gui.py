@@ -25,7 +25,7 @@ import numpy as np
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from . import color, isp as isp_mod, protocol, regs
+from . import color, isp as isp_mod, noise, protocol, regs
 from .accounting import FrameAccounting
 from .sources import _decode, open_source
 
@@ -418,6 +418,7 @@ class MainWindow(QtWidgets.QMainWindow):
         side.addWidget(self._analog_box())
         side.addWidget(self._led_box())
         side.addWidget(self._register_box())
+        side.addWidget(self._noise_box())
         side.addWidget(self._log_box(), 1)
         scroll = QtWidgets.QScrollArea()
         scroll.setWidget(panel)
@@ -890,6 +891,159 @@ class MainWindow(QtWidgets.QMainWindow):
         v.addWidget(legend)
         return box
 
+    def _noise_box(self):
+        """Fixed-pattern and temporal noise of the next N frames (naneye.noise).
+
+        Frames are collected as they arrive, so N of them take N frame times; a change of size,
+        clock, exposure or gain on the way starts the collection again, and a frame with failed
+        rows or concealed pixels is left out (concealment is a smoothing). A colour sensor gets
+        a column per Bayer plane as well: the whole-frame numbers mix the channels.
+        """
+        box = self._group("Noise (EMVA 1288)")
+        v = QtWidgets.QVBoxLayout(box)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(QtWidgets.QLabel("Frames"))
+        self.noise_n = QtWidgets.QSpinBox()
+        self.noise_n.setRange(1, 500)
+        self.noise_n.setValue(16)
+        self.noise_n.setToolTip("1 frame gives the spatial numbers only, with the temporal "
+                                "noise still in them")
+        row.addWidget(self.noise_n)
+        self.btn_noise = QtWidgets.QPushButton("Measure")
+        self.btn_noise.clicked.connect(self._noise_start)
+        row.addWidget(self.btn_noise)
+        self.btn_noise_copy = QtWidgets.QPushButton("Copy")
+        self.btn_noise_copy.setToolTip("Copy the table, tab separated")
+        self.btn_noise_copy.clicked.connect(self._noise_copy)
+        row.addWidget(self.btn_noise_copy)
+        v.addLayout(row)
+        self.noise_label = QtWidgets.QLabel("Measure collects the next frames and splits their "
+                                            "noise into pixel, column and row parts.")
+        self.noise_label.setObjectName("caption")
+        self.noise_label.setWordWrap(True)
+        v.addWidget(self.noise_label)
+        self.noise_table = QtWidgets.QTableWidget(0, 1)
+        self.noise_table.verticalHeader().setVisible(False)
+        self.noise_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.noise_table.setSelectionBehavior(
+            QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        vh = self.noise_table.verticalHeader()
+        vh.setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Fixed)
+        vh.setMinimumSectionSize(20)
+        vh.setDefaultSectionSize(20)
+        self.noise_table.setFixedHeight(300)
+        self.noise_table.hide()
+        v.addWidget(self.noise_table)
+        self.noise_frames = None      # a list while collecting, else None
+        self.noise_key = None
+        self.noise_skipped = 0
+        self.noise_results = None     # {plane: {metric: value}} of the last measurement
+        return box
+
+    @staticmethod
+    def _noise_settings(header, img):
+        """What must stay put for frames to be one measurement."""
+        return (img.shape, header.sclk_hz, header.exposure_pp,
+                header.cfg0, header.cfg1)
+
+    def _noise_start(self):
+        if self.noise_frames is not None:          # pressed again: cancel
+            self.noise_frames = None
+            self.btn_noise.setText("Measure")
+            self.noise_label.setText("Measurement cancelled.")
+            return
+        self.noise_frames, self.noise_key, self.noise_skipped = [], None, 0
+        self.btn_noise.setText("Cancel")
+        self.noise_label.setText(f"Collecting 0 of {self.noise_n.value()} frames…")
+
+    def _collect_noise(self, header, img):
+        if self.noise_frames is None:
+            return
+        if header.rows_failed or header.pixels_concealed:
+            self.noise_skipped += 1
+            return
+        key = self._noise_settings(header, img)
+        if key != self.noise_key:
+            if self.noise_frames:
+                self.log.appendPlainText("noise: the settings changed, collecting again")
+            self.noise_frames, self.noise_key = [], key
+        self.noise_frames.append(np.array(img, copy=True))
+        want = self.noise_n.value()
+        self.noise_label.setText(f"Collecting {len(self.noise_frames)} of {want} frames…")
+        if len(self.noise_frames) >= want:
+            frames, self.noise_frames = self.noise_frames, None
+            self.btn_noise.setText("Measure")
+            self._noise_show(frames, header)
+
+    def _noise_show(self, frames, header):
+        pattern = self.cfa if self.rgb_mode else None
+        QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            results = noise.by_plane(frames, pattern)
+        except ValueError as ex:
+            self.noise_label.setText(f"No noise statistics: {ex}")
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.noise_results = results
+        h, w = frames[0].shape
+        kind = (f"{len(frames)} frames" if len(frames) > 1
+                else "1 frame: spatial only, temporal noise still in it")
+        skipped = f", {self.noise_skipped} with bad rows left out" if self.noise_skipped else ""
+        planes = (f"; {pattern} planes beside the whole frame" if pattern else "")
+        self.noise_label.setText(
+            f"{kind}{skipped}, {w}x{h}, exposure {header.exposure_us() / 1000:.2f} ms, "
+            f"raw DN{planes}. '-': no measurable pattern (a negative variance).")
+        cols = list(results)
+        t = self.noise_table
+        t.clear()
+        t.setColumnCount(1 + len(cols))
+        t.setHorizontalHeaderLabels(["metric"] + cols)
+        names = list(noise.NAMES)
+        sections = []
+        for name in names:
+            s = noise.section_of(name)
+            if s not in sections:
+                sections.append(s)
+        ordered = [(s, [n for n in names if noise.section_of(n) == s]) for s in sections]
+        t.setRowCount(sum(1 + len(ns) for _, ns in ordered))
+        grey = QtGui.QColor("#9ca3af")
+        r = 0
+        for section, ns in ordered:
+            head = QtWidgets.QTableWidgetItem(section)
+            font = head.font()
+            font.setBold(True)
+            head.setFont(font)
+            head.setForeground(grey)
+            t.setItem(r, 0, head)
+            t.setSpan(r, 0, 1, 1 + len(cols))
+            r += 1
+            for name in ns:
+                t.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
+                for c, plane in enumerate(cols, start=1):
+                    value = results[plane][name]
+                    item = QtWidgets.QTableWidgetItem("-" if np.isnan(value) else f"{value:.4g}")
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight
+                                          | Qt.AlignmentFlag.AlignVCenter)
+                    t.setItem(r, c, item)
+                r += 1
+        t.resizeColumnsToContents()
+        t.show()
+        self.log.appendPlainText(
+            f"noise: {len(frames)} frames, total temporal {results['All'][noise.TOTAL_TN]:.3g} "
+            f"DN, total FPN {results['All'][noise.TOTAL_FPN]:.3g} DN, "
+            f"mean {results['All'][noise.MEAN]:.1f} DN")
+
+    def _noise_copy(self):
+        if not self.noise_results:
+            return
+        cols = list(self.noise_results)
+        lines = ["metric\t" + "\t".join(cols)]
+        for name in noise.NAMES:
+            lines.append(name + "\t" + "\t".join(
+                repr(self.noise_results[c][name]) for c in cols))
+        QtWidgets.QApplication.clipboard().setText("\n".join(lines))
+
     def _log_box(self):
         box = self._group("Device")
         v = QtWidgets.QVBoxLayout(box)
@@ -1026,7 +1180,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self._flush_register_writes()
         self._flush_led()
         frame = self.reader.take_latest()
-        if frame is None or self.paused:
+        if frame is None:
+            return
+        self._collect_noise(*frame)
+        if self.paused:
             return
         header, img = frame
         self.header, self.img = header, img
