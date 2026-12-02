@@ -74,7 +74,7 @@ Terms used across these pages, in plain words. Datasheet references are to DS000
   (`mclk_mode`, `high_speed`) closely. The firmware's clock table does this.
 
 **NanoBerry**
-: ams's evaluation board carrying the NanEyeC, a 3.3 V regulator for it, LED illumination
+: indie Semiconductor's evaluation board carrying the NanEyeC, a 3.3 V regulator for it, LED illumination
   and a Raspberry Pi header.
 
 **Pixel period (PP)**

@@ -1,6 +1,6 @@
 # Working on this repository
 
-A NanEyeC camera sensor (ams-OSRAM, 1 mm², mono or colour) on a NanoBerry board, driven by a
+A NanEyeC camera sensor (indie Semiconductor, 1 mm², mono or colour) on a NanoBerry board, driven by a
 Teensy 4.1, streaming to a Windows PC over USB. Firmware in C++ (PlatformIO), host tools in
 Python (uv). `spec.md` is the living design record; `docs/` is the published site.
 

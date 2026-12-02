@@ -6,7 +6,7 @@
 [![Logic Analyzer: Saleae](https://img.shields.io/badge/Logic%20Analyzer-Saleae-00A9E0.svg?logo=saleae&logoColor=white)](https://www.saleae.com/)
 # Teensy NanEyeC
 
-Streams 320×320 images, mono or colour, from an ams-OSRAM NanEyeC (on a NanoBerry board) to a
+Streams 320×320 images, mono or colour, from an indie Semiconductor NanEyeC (on a NanoBerry board) to a
 Windows PC through a Teensy 4.1 microcontroller, over the sensor's half-duplex single-ended
 interface (SEIM).
 

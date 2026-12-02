@@ -1,7 +1,7 @@
 # NanEyeC on Teensy 4.1
 
-This project turns an **ams-OSRAM NanEyeC**, a 1 mm² camera sensor, into a USB camera for a
-Windows PC. The sensor sits on an ams **NanoBerry** evaluation board, a **Teensy 4.1**
+This project turns an **indie Semiconductor NanEyeC**, a 1 mm² camera sensor, into a USB camera for a
+Windows PC. The sensor sits on an indie Semiconductor **NanoBerry** evaluation board, a **Teensy 4.1**
 microcontroller talks to it, and the PC receives 320 × 320 images at up to 35 frames per
 second, with Python tools to view and record them. Both the mono and the colour part work;
 the colour one streams its Bayer mosaic and the PC demosaics it.

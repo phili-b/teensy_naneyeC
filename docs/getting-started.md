@@ -8,7 +8,7 @@ here has been done on Windows 11. The Python side should work anywhere, but that
 
 | Item | Notes |
 |---|---|
-| ams **NanoBerry** board with a NanEyeC fitted | The sensor is part `S1`. The board has a 40-pin Raspberry Pi header (`J2`), which is what we wire to |
+| indie Semiconductor **NanoBerry** board with a NanEyeC fitted | The sensor is part `S1`. The board has a 40-pin Raspberry Pi header (`J2`), which is what we wire to |
 | **Teensy 4.1** | PJRC. Its I/O is 3.3 V and **not 5 V tolerant**, which suits the NanoBerry |
 | USB cable | micro-USB, data-capable. It powers both the Teensy and the camera |
 | Breadboard and jumper wires | Female-to-male or male-to-male, depending on how you seat the NanoBerry. **Keep the clock and data wires short** (see [Hardware](hardware.md)) |
