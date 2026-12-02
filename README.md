@@ -1,6 +1,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Platform: Teensy](https://img.shields.io/badge/Platform-Teensy-blue.svg)](https://www.pjrc.com/store/teensy40.html)
-[![Sensor: NanEyeC](https://img.shields.io/badge/Sensor-NanEyeC-orange.svg)](https://ams.com/)
+[![Sensor: NanEyeC](https://img.shields.io/badge/Sensor-NanEyeC-orange.svg)](https://www.indie.inc/product/naneyec/)
 [![Language: C++](https://img.shields.io/badge/Language-C++-00599C.svg?logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live-brightgreen.svg?logo=github&logoColor=white)](https://naneye.baetens.de/)
 [![Logic Analyzer: Saleae](https://img.shields.io/badge/Logic%20Analyzer-Saleae-00A9E0.svg?logo=saleae&logoColor=white)](https://www.saleae.com/)
